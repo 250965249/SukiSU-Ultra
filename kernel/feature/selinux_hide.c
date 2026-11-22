@@ -535,6 +535,7 @@ static bool samsung_context_registered;
 static bool samsung_access_registered;
 static bool samsung_status_registered;
 static bool samsung_setprocattr_registered;
+static bool samsung_inode_setxattr_registered;
 
 static bool samsung_selinux_is_bypassed(void)
 {
@@ -611,6 +612,59 @@ static struct kprobe samsung_context_kprobe = { .pre_handler = samsung_context_p
 static struct kprobe samsung_access_kprobe = { .pre_handler = samsung_access_pre };
 static struct kprobe samsung_status_kprobe = { .pre_handler = samsung_status_pre };
 static struct kprobe samsung_setprocattr_kprobe = { .pre_handler = samsung_setprocattr_pre };
+
+/*
+ * inode_setxattr is the newest upstream stealth surface (added in 5b6262e8) and
+ * has no Samsung RKP channel: it goes through ksu_lsm_hook() -> ksu_patch_text(),
+ * which returns -EOPNOTSUPP under CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT and used to
+ * abort the whole selinux_hide enable. Reach the upstream my_inode_setxattr()
+ * replacement by kprobing the native selinux_inode_setxattr() entry and
+ * redirecting the instruction pointer to the wrapper below. The wrapper reuses
+ * the same per-task bypass set as setprocattr so my_inode_setxattr()'s internal
+ * call back into the original function does not re-enter the kprobe.
+ */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+static int samsung_inode_setxattr(struct mnt_idmap *idmap, struct dentry *dentry, const char *name, const void *value,
+                                  size_t size, int flags)
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+static int samsung_inode_setxattr(struct user_namespace *mnt_userns, struct dentry *dentry, const char *name,
+                                  const void *value, size_t size, int flags)
+#else
+static int samsung_inode_setxattr(struct dentry *dentry, const char *name, const void *value, size_t size, int flags)
+#endif
+{
+    struct samsung_selinux_bypass bypass = { .task = current };
+    unsigned long irq_flags;
+    int ret;
+
+    spin_lock_irqsave(&samsung_selinux_bypass_lock, irq_flags);
+    hash_add(samsung_selinux_bypass_tasks, &bypass.node, (unsigned long)current);
+    spin_unlock_irqrestore(&samsung_selinux_bypass_lock, irq_flags);
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+    ret = my_inode_setxattr(idmap, dentry, name, value, size, flags);
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+    ret = my_inode_setxattr(mnt_userns, dentry, name, value, size, flags);
+#else
+    ret = my_inode_setxattr(dentry, name, value, size, flags);
+#endif
+
+    spin_lock_irqsave(&samsung_selinux_bypass_lock, irq_flags);
+    hash_del(&bypass.node);
+    spin_unlock_irqrestore(&samsung_selinux_bypass_lock, irq_flags);
+    return ret;
+}
+
+static int samsung_inode_setxattr_pre(struct kprobe *probe, struct pt_regs *regs)
+{
+    (void)probe;
+    if (current_uid().val < 10000 || samsung_selinux_is_bypassed())
+        return 0;
+    instruction_pointer_set(regs, (unsigned long)samsung_inode_setxattr);
+    return 1;
+}
+
+static struct kprobe samsung_inode_setxattr_kprobe = { .pre_handler = samsung_inode_setxattr_pre };
 
 static int samsung_register_kprobe(struct kprobe *probe, void *target, bool *registered)
 {
@@ -707,11 +761,42 @@ static int ksu_selinux_hide_enable()
         goto unhook;
     }
 
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(__aarch64__)
+    /*
+     * Samsung RKP path: mask inode_setxattr through a function-entry kprobe
+     * instead of ksu_lsm_hook() (which routes through ksu_patch_text() and is
+     * disabled under CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT). This is a single,
+     * non-critical surface: if its kprobe cannot be installed we log loudly and
+     * keep the other four kprobes live rather than aborting the whole feature.
+     * The 11-19 regression was exactly this - a missing inode_setxattr channel
+     * tore down every hook via goto unhook and leaked SELinux state. Degrading
+     * here loses one masked surface, not all of them.
+     */
+    void *setxattr_target = (void *)find_kernel_symbol_exact("selinux_inode_setxattr");
+    /* selinux_hide_init_setxattr() already resolved a target via the functable
+     * resolver; prefer the exact kallsyms entry but fall back to that value. */
+    if (!setxattr_target)
+        setxattr_target = selinux_inode_setxattr_hook.original;
+    if (!setxattr_target) {
+        ret = -ENOENT;
+    } else {
+        selinux_inode_setxattr_hook.original = setxattr_target;
+        ret = samsung_register_kprobe(&samsung_inode_setxattr_kprobe, setxattr_target,
+                                      &samsung_inode_setxattr_registered);
+    }
+    if (ret) {
+        pr_err("selinux_hide: init: inode_setxattr kprobe err: %d - continuing without inode_setxattr masking\n",
+               ret);
+        selinux_inode_setxattr_hook.original = NULL;
+        /* non-fatal: the sibling kprobes stay installed */
+    }
+#else
     ret = ksu_lsm_hook(&selinux_inode_setxattr_hook);
     if (ret) {
         pr_err("selinux_hide: init: selinux_inode_setxattr_hook err: %d\n", ret);
         goto unhook;
     }
+#endif
 
     return 0;
 
@@ -727,7 +812,9 @@ static void ksu_selinux_hide_unhook()
     samsung_unregister_kprobe(&samsung_access_kprobe, &samsung_access_registered);
     samsung_unregister_kprobe(&samsung_context_kprobe, &samsung_context_registered);
     samsung_unregister_kprobe(&samsung_status_kprobe, &samsung_status_registered);
+    samsung_unregister_kprobe(&samsung_inode_setxattr_kprobe, &samsung_inode_setxattr_registered);
     selinux_setprocattr_hook.original = NULL;
+    selinux_inode_setxattr_hook.original = NULL;
     orig_access_write = NULL;
     orig_context_write = NULL;
     orig_sel_open_handle_status = NULL;

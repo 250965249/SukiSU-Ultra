@@ -78,13 +78,20 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add upstream "$UPSTREAM_REPO" 2>/dev/null || git remote set-url upstream "$UPSTREAM_REPO"
-          git fetch upstream "$UPSTREAM_REF" --tags --force
+          # Fetch the upstream branch WITHOUT any tags. Upstream SukiSU-Nova only
+          # carries two tags and BOTH are polluted: `manager-ci` and `v3.0.0`
+          # point at the same dev/rename commit. Importing them (via `--tags`)
+          # makes `git describe` name builds `manager-ci-N-...`/`v3.0.0-N-...`
+          # instead of the fork's real `v4.3.0-r2-N` base - which is exactly what
+          # broke the release stamp gate. Version naming is derived from the
+          # fork's own tags (the same set the ksud build job sees).
+          git fetch upstream "$UPSTREAM_REF" --force
           # captured so the merge result can be reduced back to our own
           # .github/workflows (see the restore below)
           ours_before=$(git rev-parse HEAD)
 
           upstream_commit=$(git rev-parse --short=8 "upstream/$UPSTREAM_REF")
-          upstream_version_name=$(git describe --tags --always "upstream/$UPSTREAM_REF" | sed 's/^v//')
+          upstream_version_name=$(git describe --tags --always --match 'v[0-9]*' "upstream/$UPSTREAM_REF" | sed 's/^v//')
           behind_before=$(git rev-list --count "HEAD..upstream/$UPSTREAM_REF")
           echo "::notice::upstream/$UPSTREAM_REF = $upstream_version_name ($upstream_commit), $behind_before commit(s) ahead of us"
 
@@ -163,10 +170,12 @@ jobs:
             echo "::notice::kept our .github/workflows - a token push may not modify workflow files"
           fi
 
-          # Keep the fork's tags in sync so `git describe` inside the build jobs
-          # (which clone from origin) can see upstream version tags like v4.3.0.
+          # Push ONLY the branch. Do NOT push tags: `git push --tags` would push
+          # the polluted upstream `manager-ci`/`v3.0.0` (and `latest-ksud`) tags
+          # into the fork's namespace and permanently corrupt `git describe`.
+          # The fork already carries the real `v4.3.0-r2` base tag that both the
+          # ksud build job and this release job derive the version name from.
           git push origin "HEAD:$BRANCH"
-          git push origin --tags || echo "::warning::could not push tags"
 
           behind_after=$(git rev-list --count "HEAD..upstream/$UPSTREAM_REF" 2>/dev/null || echo "$behind_before")
           {
@@ -225,16 +234,31 @@ jobs:
           cp "$ksud" "$bin"
           chmod +x "$bin"
 
-          # `gh release create latest-ksud` puts a `latest-ksud` tag on HEAD, and
-          # `git describe --tags` prefers any tag over walking back to a version
-          # tag. Drop every non-version tag locally so the stamp matches upstream.
+          # `gh release create latest-ksud` and build-manager's `manager-ci`
+          # release put non-version tags on commits in our history, and upstream
+          # SukiSU-Nova ships `manager-ci`/`v3.0.0` tags on a dev commit. `git
+          # describe` prefers the nearest tag of ANY kind, so any of them would
+          # name the build `manager-ci-...`/`v3.0.0-...` and fail the stamp gate.
+          # The ksud build job derives VERSION_NAME from the fork's OWN tags (it
+          # never fetches upstream tags); we MUST mirror that exact tag universe
+          # here or the embedded name and the tree-recomputed name diverge (the
+          # 11-19 failure). So: refresh the fork's tags, drop every non-version
+          # tag, verify none remain, and NEVER import upstream tags.
+          git fetch origin --tags --force >/dev/null 2>&1 || true
+          # 1) Drop every non-version tag from the checkout.
           git tag -l | grep -Ev '^v[0-9]' | xargs -r git tag -d >/dev/null || true
 
-          # The checkout only carries tags that exist on the fork (`latest-ksud`),
-          # so describe fell back to a bare sha. Bring the upstream version tags
-          # in locally (never pushed) to name the build after its upstream base.
-          git fetch --tags --force "$UPSTREAM_REPO" 'refs/tags/v*:refs/tags/v*' >/dev/null 2>&1 || true
-          git_version_name=$(git describe --tags --always | sed 's/^v//')
+          # 2) Verify none remain, so a leaked release tag can never reach
+          #    `git describe`.
+          leftover_tags=$(git tag -l | grep -Ev '^v[0-9]' || true)
+          if [ -n "$leftover_tags" ]; then
+            echo "::error::non-version tag(s) still present after cleanup: $(echo $leftover_tags) - they would corrupt the version stamp"
+            exit 1
+          fi
+
+          # `--match 'v[0-9]*'` is belt-and-braces: even if a stray tag somehow
+          # survives, describe only ever considers real version tags.
+          git_version_name=$(git describe --tags --always --match 'v[0-9]*' | sed 's/^v//')
           # Follow build.rs instead of hardcoding the offset: upstream has changed
           # the formula twice already (40000-2815 -> 30000-4001 -> 30000+996).
           offset_expr=$(grep -oE 'let version_code = [0-9][^;]*\+ version_code' \
