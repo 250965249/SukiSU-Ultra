@@ -219,7 +219,7 @@ enum Commands {
 
 #[derive(clap::Subcommand, Debug)]
 enum ZygiskCommand {
-    /// Enable built-in Zygisk and start it now
+    /// Built-in Zygisk is disabled in this build; always errors (kept so callers get a clear message)
     On,
     /// Disable built-in Zygisk
     Off,
@@ -241,7 +241,7 @@ enum ZygiskCommand {
     },
     /// List the Zygisk modules the built-in is serving, with their processes, as JSON
     Modules,
-    /// Reload built-in Zygisk
+    /// Reload built-in Zygisk (disabled in this build; always errors)
     Rearm,
     /// Read or change NyaZygisk options (`config.prop`)
     Config {
@@ -1300,11 +1300,10 @@ pub fn run() -> Result<()> {
 
         Commands::Zygisk { command } => match command {
             ZygiskCommand::On => {
-                // The flag alone would only count from the next boot; turning it on also
-                // hands the running system over.
-                crate::builtin_zygisk::switch_to(crate::builtin_zygisk::BUILTIN_TARGET)?;
-                println!("true");
-                Ok(())
+                // Built-in Zygisk is gone from this build (its late-load path cannot
+                // work on a warm system and its monitor starves Zygisk-Next). Refuse
+                // loudly so neither a user nor the manager can start it by accident.
+                anyhow::bail!("built-in Zygisk is disabled in this build");
             }
             ZygiskCommand::Off => {
                 crate::builtin_zygisk::disable()?;
@@ -1364,6 +1363,11 @@ pub fn run() -> Result<()> {
                 Ok(())
             }
             ZygiskCommand::Switch { target } => {
+                // Switching TO the built-in is meaningless here; switching to an
+                // installed provider module (e.g. Zygisk-Next) is still allowed.
+                if target == crate::builtin_zygisk::BUILTIN_TARGET {
+                    anyhow::bail!("built-in Zygisk is disabled in this build");
+                }
                 crate::builtin_zygisk::switch_to(&target)?;
                 println!("true");
                 Ok(())
@@ -1417,9 +1421,7 @@ pub fn run() -> Result<()> {
                 Ok(())
             }
             ZygiskCommand::Rearm => {
-                crate::builtin_zygisk::rearm()?;
-                println!("true");
-                Ok(())
+                anyhow::bail!("built-in Zygisk is disabled in this build");
             }
             ZygiskCommand::Config { command } => match command {
                 ZygiskConfigCommand::Get => {

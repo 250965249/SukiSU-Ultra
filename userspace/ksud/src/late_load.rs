@@ -43,6 +43,19 @@ pub fn run(
     spoof_version: Option<&String>,
 ) -> Result<()> {
     utils::daemonize(false)?;
+    // Built-in Zygisk is disabled in this build. Reap any legacy monitor and its
+    // staged files a previous ksud left behind, before the module stages run: a
+    // lingering `zygisk-ptrace` would otherwise keep init's single ptrace slot and
+    // starve Zygisk-Next, and its files are exactly the detection surface we are
+    // removing. `shutdown()` is not gated on the flag and kills the monitor first;
+    // `cleanup_disabled()` then drops the residue (it only skips when `is_enabled()`,
+    // which is now hard-wired false). Order matters: kill the tracer, then clean.
+    if let Err(e) = crate::builtin_zygisk::shutdown() {
+        warn!("reap legacy builtin zygisk: {e}");
+    }
+    if let Err(e) = crate::builtin_zygisk::cleanup_disabled() {
+        warn!("cleanup legacy builtin zygisk state: {e}");
+    }
     info!("late-load command triggered!");
     dump_process_info("late-load start");
 
@@ -149,12 +162,7 @@ pub fn run(
     }
 
     // 8. Execute late-load stage scripts with a shared boot deadline
-    if let Err(e) = crate::builtin_zygisk::apply_sepolicy() {
-        warn!("late-load: apply builtin zygisk sepolicy failed: {e}");
-    }
-    if let Err(e) = crate::builtin_zygisk::bootstrap() {
-        warn!("late-load: bootstrap builtin zygisk failed: {e}");
-    }
+    // (built-in Zygisk is disabled in this build; no sepolicy/tracer is staged here)
     let wait = ScriptWait::Until(Instant::now() + defs::BOOT_STAGE_TIMEOUT);
     init_event::run_stage("late-load", wait);
 
@@ -169,10 +177,8 @@ pub fn run(
     }
 
     // 11. Execute post-mount stage scripts using the same deadline
+    // (built-in Zygisk is disabled in this build; nothing to rearm after the stage)
     init_event::run_stage("post-mount", wait);
-    if let Err(e) = crate::builtin_zygisk::rearm() {
-        warn!("late-load: rearm builtin zygisk failed: {e}");
-    }
 
     // 12. Execute service stage scripts (non-blocking)
     init_event::run_stage("service", ScriptWait::NoWait);

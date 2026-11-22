@@ -30,7 +30,7 @@ env:
   BRANCH: samsung
   # Files the samsung delta owns. A conflict confined to these is
   # auto-resolved in our favour; anything else fails loudly.
-  SAMSUNG_OWNED: "kernel/core/init.c kernel/Kbuild kernel/Kconfig kernel/hook/arm64/patch_memory.c kernel/hook/arm64/syscall_hook.c kernel/hook/x86_64/syscall_hook.c kernel/hook/syscall_hook.h kernel/hook/syscall_hook_manager.c kernel/hook/tp_marker.c kernel/feature/selinux_hide.c kernel/policy/app_profile.c"
+  SAMSUNG_OWNED: "kernel/core/init.c kernel/Kbuild kernel/Kconfig kernel/hook/arm64/patch_memory.c kernel/hook/arm64/syscall_hook.c kernel/hook/x86_64/syscall_hook.c kernel/hook/syscall_hook.h kernel/hook/syscall_hook_manager.c kernel/hook/tp_marker.c kernel/feature/selinux_hide.c kernel/policy/app_profile.c userspace/ksud/src/late_load.rs userspace/ksud/src/module.rs userspace/ksud/src/cli.rs userspace/ksud/src/init_event.rs"
   # Conflicts under these prefixes are resolved in our
   # favour too: they are not part of the ksud payload.
   PAYLOAD_IRRELEVANT_PREFIXES: "manager/ .github/workflows/"
@@ -187,6 +187,21 @@ jobs:
             echo "upstream_version_name=$upstream_version_name"
           } >> "$GITHUB_OUTPUT"
 
+  # Hard gate: every daily merge must leave the built-in-Zygisk disable intact.
+  # If upstream reintroduces is_enabled()/bootstrap()/ensure_monitor()/etc., or the
+  # rust-embed packing chain starts shipping NyaZygisk binaries again, this job goes
+  # red and blocks build-ksud, so no leaking payload can be published.
+  verify-patches:
+    needs: sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - name: Verify built-in Zygisk stays disabled
+        run: python3 scripts/verify_builtin_zygisk_disabled.py
+
   build-lkm:
     needs: sync
     uses: ./.github/workflows/build-lkm.yml
@@ -196,7 +211,7 @@ jobs:
     uses: ./.github/workflows/ksuinit.yml
 
   build-ksud:
-    needs: [build-lkm, build-ksuinit]
+    needs: [sync, verify-patches, build-lkm, build-ksuinit]
     uses: ./.github/workflows/ksud.yml
     with:
       target: aarch64-linux-android

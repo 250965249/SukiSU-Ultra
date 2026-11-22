@@ -159,11 +159,6 @@ pub fn foreach_module(
             continue;
         }
 
-        if module_type == Active && crate::builtin_zygisk::suppresses_module_dir(&path) {
-            info!("{} is suppressed by built-in zygisk, skip", path.display());
-            continue;
-        }
-
         f(&path)?;
     }
 
@@ -1271,10 +1266,9 @@ fn list_module(path: &str) -> Vec<HashMap<String, String>> {
         let is_provider = module_prop_map
             .get("id")
             .is_some_and(|id| crate::builtin_zygisk::is_provider_id(id));
-        // Built-in Zygisk runs the same zygiskd/zygisk-ptrace binaries the
-        // standalone providers use, so a suppressed provider must never be
-        // reported as running.
-        let suppressed_by_builtin = is_provider && crate::builtin_zygisk::is_enabled();
+        // Built-in Zygisk is disabled in this build, so no provider is ever
+        // suppressed by it and every provider's own status is authoritative.
+        let suppressed_by_builtin = false;
         // A provider packs its build details into parentheses ("v1.2.0 (1234-hash)");
         // only the version itself is worth showing.
         if is_provider && let Some(version) = module_prop_map.get("version").cloned() {
@@ -1283,7 +1277,7 @@ fn list_module(path: &str) -> Vec<HashMap<String, String>> {
                 crate::builtin_zygisk::short_version(&version),
             );
         }
-        let zygisk_running = if is_provider && !suppressed_by_builtin {
+        let zygisk_running = if is_provider {
             module_prop_map
                 .get("id")
                 .is_some_and(|id| crate::builtin_zygisk::is_provider_running(id))

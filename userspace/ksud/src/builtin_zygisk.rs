@@ -53,7 +53,8 @@ const SWITCH_WAIT_SECS: u32 = 5;
 const LEGACY_BUILTIN_ZYGISK_DIR: &str = "/data/adb/nyazygisk";
 
 pub fn is_enabled() -> bool {
-    Path::new(BUILTIN_ZYGISK_FLAG).exists()
+    // PATCH(samsung): built-in Zygisk disabled — late-load (GhostSam temp root) unsupported; Zygisk-Next is the only provider
+    false
 }
 
 pub fn enable() -> Result<()> {
