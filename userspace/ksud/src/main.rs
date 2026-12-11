@@ -30,6 +30,7 @@ mod dynamic_manager;
 mod extension;
 #[cfg(target_os = "android")]
 mod extension_id;
+#[cfg(target_os = "android")]
 mod feature;
 mod feature_id;
 #[cfg(target_os = "android")]
