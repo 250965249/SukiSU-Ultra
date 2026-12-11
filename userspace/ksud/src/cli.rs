@@ -7,6 +7,7 @@ use log::{LevelFilter, error, info};
 
 use crate::boot_patch::{BootPatchArgs, BootRestoreArgs};
 use crate::lkm_image::BootPatchV2Args;
+use crate::mkbootfs::MkbootfsArgs;
 use crate::module::regenerate_preinit;
 #[cfg(target_arch = "aarch64")]
 use crate::susfs;
@@ -163,6 +164,9 @@ enum Commands {
         #[command(subcommand)]
         command: crate::boot_patch::BootKernelCommand,
     },
+
+    /// Pack directories into a newc cpio archive for Android boot ramdisks
+    Mkbootfs(MkbootfsArgs),
 
     /// Show boot information
     BootInfo {
@@ -1175,6 +1179,10 @@ pub fn run() -> Result<()> {
         crate::resetprop::resetprop_main(&all_args)
     }
 
+    if arg0 == "mkbootfs" || arg0.ends_with("/mkbootfs") {
+        return crate::mkbootfs::run_standalone();
+    }
+
     let cli = Args::parse();
 
     log::info!("command: {:?}", cli.command);
@@ -1762,6 +1770,7 @@ pub fn run() -> Result<()> {
         Commands::BootRestore(boot_restore) => crate::boot_patch::restore(boot_restore),
         Commands::BootPatchV2(patch) => crate::lkm_image::patch_boot(&patch),
         Commands::BootKernel { command } => crate::boot_patch::boot_kernel(command),
+        Commands::Mkbootfs(args) => crate::mkbootfs::run(&args),
         Commands::Resetprop { args } => {
             let mut full_args = vec!["resetprop".to_string()];
             full_args.extend(args);

@@ -51,6 +51,8 @@ mod lkm_image_btf;
 mod magica;
 #[cfg(target_os = "android")]
 mod metamodule;
+#[cfg(unix)]
+mod mkbootfs;
 #[cfg(target_os = "android")]
 mod module;
 #[cfg(target_os = "android")]
