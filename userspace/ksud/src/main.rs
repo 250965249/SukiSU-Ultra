@@ -30,6 +30,7 @@ mod dynamic_manager;
 mod extension;
 #[cfg(target_os = "android")]
 mod extension_id;
+#[cfg(target_os = "android")]
 mod feature;
 mod feature_id;
 #[cfg(target_os = "android")]
@@ -50,6 +51,8 @@ mod lkm_image_btf;
 mod magica;
 #[cfg(target_os = "android")]
 mod metamodule;
+#[cfg(unix)]
+mod mkbootfs;
 #[cfg(target_os = "android")]
 mod module;
 #[cfg(target_os = "android")]
