@@ -28,7 +28,7 @@ object SuSFSPathManager {
 
             val cachedApps = SuperUserViewModel.getAppsSafely()
             val sourceApps = cachedApps.ifEmpty {
-                com.sukisu.nova.data.repository.SuperUserRepositoryImpl().getAppList().getOrThrow().first
+                com.sukisu.nova.data.repository.SuperUserRepositoryImpl().getAppList().getOrThrow().suApps
             }
             sourceApps.forEach { superUserApp ->
                 try {

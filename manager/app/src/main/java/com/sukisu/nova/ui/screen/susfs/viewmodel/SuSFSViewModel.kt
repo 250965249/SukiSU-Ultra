@@ -201,7 +201,7 @@ class SuSFSViewModel(
     private suspend fun fetchEligibleApps(): List<com.sukisu.nova.ui.screen.susfs.util.AppInfo> =
         withContext(Dispatchers.IO) {
             com.sukisu.nova.data.repository.SuperUserRepositoryImpl().getAppList()
-                .getOrThrow().first.mapNotNull { app ->
+                .getOrThrow().suApps.mapNotNull { app ->
                     val info = app.packageInfo.applicationInfo ?: return@mapNotNull null
                     if (info.uid !in 10000..19999) return@mapNotNull null
                     com.sukisu.nova.ui.screen.susfs.util.AppInfo(
