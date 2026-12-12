@@ -88,7 +88,8 @@ instead of rebuilding the native chain.
 
 `.github/image/Dockerfile` builds `sukisu-ci:<tag>` from `catthehacker/ubuntu` and
 bakes in JDK 21, the Android SDK (`platforms;android-37.0`,
-`build-tools;37.0.0`, `cmake;3.22.1`, `cmake;3.31.6`), NDK `29.0.14206865`,
+`build-tools;37.0.0`, `cmake;3.22.1`, `cmake;3.31.6`), NDK `27.2.12479018` /
+`29.0.14206865` / `30.0.16248370`,
 `libclang-21-dev`, Gradle 9.7.1, stable Rust with clippy/rustfmt plus the Android
 targets, `nightly`/`nightly-2026-09-23` with `rust-src`, the KPM tools, and
 git/curl/python3/zip/openssl/shellcheck/clang-format.

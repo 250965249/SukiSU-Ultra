@@ -6,7 +6,7 @@
 #   bash .github/image/build-images.sh [source-image] [tag]
 #
 #   forgejo-ci/base:<tag>     the old rootfs minus the big toolchain dirs
-#   forgejo-ci/android:<tag>  base + Android SDK, NDK 27/29, cmake, Gradle, kpm
+#   forgejo-ci/android:<tag>  base + Android SDK, NDK 27/29/30, cmake, Gradle, kpm
 #   forgejo-ci/rust:<tag>     base + rustup/Cargo, cargo-ndk, git mirrors
 #   forgejo-ci/full:<tag>     android + Rust (jobs that need both)
 #
@@ -68,6 +68,20 @@ if [ ! -s "$ctx/rust.tar" ]; then
     du -sh /out/rust.tar
   '
 fi
+
+# The carved image only carries NDK 27.2/29, while app/build.gradle.kts pins
+# ndkVersion 30.0.16248370 (android-ndk-r30). sdkmanager cannot fetch it from the
+# build network, so the zip is downloaded once into the context and Dockerfile.android
+# unpacks it. Delete the file to force a re-download.
+ndk_zip="$ctx/ndk-r30-linux.zip"
+ndk_sha1="5107f898313790e449e87eee2183d9a20602dee9"
+if [ ! -s "$ndk_zip" ]; then
+  echo "== downloading NDK r30 (738 MB, one-off)"
+  curl -fL --retry 3 -o "$ndk_zip.part" \
+    "https://dl.google.com/android/repository/android-ndk-r30-linux.zip"
+  mv "$ndk_zip.part" "$ndk_zip"
+fi
+echo "$ndk_sha1  $ndk_zip" | sha1sum -c -
 
 # ---------------------------------------------------------------- base image
 echo "== importing forgejo-ci/base:$tag"

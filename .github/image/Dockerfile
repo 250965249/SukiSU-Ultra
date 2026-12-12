@@ -89,6 +89,7 @@ RUN set -eux; \
         "cmake;3.31.6" \
         "cmake;4.1.2" \
         "ndk;27.2.12479018" \
+        "ndk;30.0.16248370" \
         >/dev/null; \
     rm -rf "${ANDROID_SDK_ROOT}/.temp"
 
