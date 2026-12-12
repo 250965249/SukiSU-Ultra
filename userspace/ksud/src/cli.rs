@@ -1770,7 +1770,7 @@ pub fn run() -> Result<()> {
         Commands::BootRestore(boot_restore) => crate::boot_patch::restore(boot_restore),
         Commands::BootPatchV2(patch) => crate::lkm_image::patch_boot(&patch),
         Commands::BootKernel { command } => crate::boot_patch::boot_kernel(command),
-        Commands::Mkbootfs(args) => crate::mkbootfs::run(&args),
+        Commands::Mkbootfs(mkbootfs) => crate::mkbootfs::run(&mkbootfs),
         Commands::Resetprop { args } => {
             let mut full_args = vec!["resetprop".to_string()];
             full_args.extend(args);
