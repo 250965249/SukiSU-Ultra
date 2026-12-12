@@ -106,8 +106,8 @@ bool ksu_manager_package_authorized(const char *package, uid_t uid)
     int index;
     bool found = false;
 
-    if (ksu_manager_appid != KSU_INVALID_APPID &&
-        ksu_manager_appid == uid % KSU_PER_USER_RANGE)
+    if (likely(ksu_is_manager_appid_valid()) &&
+        ksu_get_manager_appid() == uid % KSU_PER_USER_RANGE)
         return true;
     read_lock(&dynamic_manager_lock);
     if (READ_ONCE(dynamic_manager_enabled)) {
@@ -140,7 +140,7 @@ bool ksu_manager_uid_authorized(uid_t uid)
 {
     uid_t appid = uid % KSU_PER_USER_RANGE;
 
-    if (ksu_manager_appid != KSU_INVALID_APPID && ksu_manager_appid == appid)
+    if (likely(ksu_is_manager_appid_valid()) && ksu_get_manager_appid() == appid)
         return true;
     return ksu_manager_enabled() && ksu_dynamic_manager_uid_registered(uid);
 }
