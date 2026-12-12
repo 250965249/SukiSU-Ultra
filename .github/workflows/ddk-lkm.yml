@@ -13,7 +13,7 @@ on:
       ddk_release:
         description: 'DDK release version'
         required: false
-        default: '20260828'
+        default: ''
         type: string
       package_name:
         description: 'package name of manager'
@@ -46,7 +46,9 @@ jobs:
     name: Build kernelsu.ko for ${{ inputs.kmi }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/ylarod/ddk-min:${{ inputs.kmi }}-${{ inputs.ddk_release }}
+      # android17-6.18 needs the KMI_GENERATION=6 rebuild (clang-r596125);
+      # the other KMIs keep the 20260828 image they were validated on.
+      image: ghcr.io/ylarod/ddk-min:${{ inputs.kmi }}-${{ inputs.ddk_release || (inputs.kmi == 'android17-6.18' && '20261202') || '20260828' }}
       options: --privileged
     env:
       KMI: ${{ inputs.kmi }}
