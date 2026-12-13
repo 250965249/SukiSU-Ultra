@@ -46,9 +46,10 @@ jobs:
     name: Build kernelsu.ko for ${{ inputs.kmi }}
     runs-on: ubuntu-latest
     container:
-      # android17-6.18 needs the KMI_GENERATION=6 rebuild (clang-r596125);
+      # android17-6.18 is split per KMI generation (kg5: 6.18.32 up to 6.18.64,
+      # kg6: 6.18.65+) and needs the 20261202 images rebuilt with clang-r596125;
       # the other KMIs keep the 20260828 image they were validated on.
-      image: ghcr.io/ylarod/ddk-min:${{ inputs.kmi }}-${{ inputs.ddk_release || (inputs.kmi == 'android17-6.18' && '20261202') || '20260828' }}
+      image: ghcr.io/ylarod/ddk-min:${{ inputs.kmi }}-${{ inputs.ddk_release || (startsWith(inputs.kmi, 'android17-6.18') && '20261202') || '20260828' }}
       options: --privileged
     env:
       KMI: ${{ inputs.kmi }}
@@ -145,6 +146,9 @@ jobs:
           unset CROSS_COMPILE
           export ARCH=x86_64
           kmi="$KMI"
+          # Generation-split KMIs (e.g. android17-6.18-kg6) select the ddk image;
+          # inside it the source tree is named after the plain KMI.
+          kmi=${kmi%-kg*}
           pushd "/opt/ddk/src/${kmi}"
           export KDIR="/opt/ddk/kdir-x64/${kmi}"
 
