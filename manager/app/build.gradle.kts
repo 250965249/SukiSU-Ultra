@@ -69,7 +69,7 @@ private fun List<KpmRelease>.hasReleaseTag(tag: String): Boolean = any { it.tag 
 
 private fun kpmReleaseApiUrl(): String =
     System.getenv("KPM_RELEASE_API")?.takeIf { it.isNotBlank() }
-        ?: "https://git.zako.shirkneko.top:20004/api/v1/repos/shirkneko/SukiSU_KernelPatch_patch/releases"
+        ?: "https://git.nya.shirkneko.top:20003/api/v1/repos/shirkneko/SukiSU_KernelPatch_patch/releases"
 
 private fun kpmReleaseToken(): String? =
     System.getenv("KPM_TOOLS_TOKEN")?.takeIf { it.isNotBlank() }
@@ -83,7 +83,7 @@ private fun kpmConnection(url: String, accept: String): HttpURLConnection {
     connection.setRequestProperty("User-Agent", "SukiSU-Manager-build")
     connection.setRequestProperty("Accept", accept)
     kpmReleaseToken()?.let { token ->
-        if (url.startsWith("https://git.zako.shirkneko.top:20004")) {
+        if (url.startsWith("https://git.nya.shirkneko.top:20003")) {
             connection.setRequestProperty("Authorization", "token $token")
         }
     }
@@ -160,7 +160,7 @@ private fun kpmDownload(url: String, target: File): File {
             "curl", "--fail", "--location", "--retry", "3", "--silent", "--show-error",
         )
         kpmReleaseToken()?.let { token ->
-            if (url.startsWith("https://git.zako.shirkneko.top:20004")) {
+            if (url.startsWith("https://git.nya.shirkneko.top:20003")) {
                 curlCommand += listOf("--header", "Authorization: token $token")
             }
         }
@@ -488,7 +488,7 @@ val downloadKpmTools = tasks.register("downloadKpmTools") {
             null
         }
         val baseUrl = explicitBase ?: release?.let {
-            "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU_KernelPatch_patch/releases/download/${it.tag}"
+            "https://git.nya.shirkneko.top:20003/shirkneko/SukiSU_KernelPatch_patch/releases/download/${it.tag}"
         }
         check(baseUrl != null) {
             "No KPM release contains both kptools-android and kpimg (preferred tag: $preferredTag)"

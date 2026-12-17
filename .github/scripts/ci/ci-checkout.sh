@@ -15,7 +15,7 @@
 # to the fetch as well ("could not read Username").
 set -euxo pipefail
 
-remote="${CI_REMOTE:-https://git.zako.shirkneko.top:20004}"
+remote="${CI_REMOTE:-https://git.nya.shirkneko.top:20003}"
 mirror="/ci/repo-cache/${GITHUB_REPOSITORY}.git"
 token="${TOKEN:-${GITHUB_TOKEN:-}}"
 

@@ -144,7 +144,7 @@ class CiManagerUpdater(private val context: Context) {
         // The Forgejo instance requires auth for every download; without the
         // header the request is 303'd to the login page and the "APK" is an HTML
         // screen. Other hosts (github release mirrors) take no header.
-        if (url.startsWith("https://git.zako.shirkneko.top:20004")) {
+        if (url.startsWith("https://git.nya.shirkneko.top:20003")) {
             request.header("Authorization", "token $RELEASE_DOWNLOAD_TOKEN")
         }
         ksuApp.okhttpClient.newCall(request.build()).execute().use { response ->
@@ -296,7 +296,7 @@ class CiManagerUpdater(private val context: Context) {
 
     companion object {
         private const val DEFAULT_RELEASE_ASSET_PREFIX =
-            "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU/releases/download/"
+            "https://git.nya.shirkneko.top:20003/shirkneko/SukiSU/releases/download/"
         // Built-in access token for the instance's release downloads (it no
         // longer serves anonymous requests). Read-only scope is enough.
         private const val RELEASE_DOWNLOAD_TOKEN =

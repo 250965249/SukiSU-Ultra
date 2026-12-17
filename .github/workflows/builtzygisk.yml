@@ -59,7 +59,7 @@ jobs:
           TOKEN: ${{ secrets.CHECKOUT_TOKEN || vars.CHECKOUT_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -eux
-          site="https://git.zako.shirkneko.top:20004"
+          site="https://git.nya.shirkneko.top:20003"
 
           # The mirror repositories require the same auth as the main one, and
           # git would just fail with "could not read Username". The GIT_CONFIG_*

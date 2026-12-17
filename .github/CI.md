@@ -320,7 +320,7 @@ the challenge token that the API returns.
 ```bash
 # register (or replace) the key on the account
 gpg --armor --export 1C7DD4CE810618C3 > pubkey.asc
-curl -X POST -H "Authorization: token $FORGEJO_TOKEN"   -H 'Content-Type: application/json'   -d "$(jq -Rs '{armored_public_key: .}' pubkey.asc)"   https://git.zako.shirkneko.top:20004/api/v1/user/gpg_keys
+curl -X POST -H "Authorization: token $FORGEJO_TOKEN"   -H 'Content-Type: application/json'   -d "$(jq -Rs '{armored_public_key: .}' pubkey.asc)"   https://git.nya.shirkneko.top:20003/api/v1/user/gpg_keys
 # if it answers "None of the emails ... could be found", sign the token it prints
 printf '%s' '<token>' | gpg --armor --detach-sign > token.asc
 # and add "armored_signature": "<token.asc contents>" to the JSON body

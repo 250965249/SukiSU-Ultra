@@ -10,7 +10,7 @@
 #      GITHUB_REPOSITORY GITHUB_SHA
 set -euo pipefail
 
-site="${FORGEJO_PUBLIC_URL:-https://git.zako.shirkneko.top:20004}"
+site="${FORGEJO_PUBLIC_URL:-https://git.nya.shirkneko.top:20003}"
 api="${site}/api/v1/repos/${GITHUB_REPOSITORY}"
 auth="Authorization: token ${API_TOKEN}"
 tag="${RELEASE_TAG:?}"

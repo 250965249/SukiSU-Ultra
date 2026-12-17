@@ -46,7 +46,7 @@ if [ -z "$ci_root" ]; then
 fi
 bz_src="${2:-${CI_BUILTZYGISK_SRC:-}}"
 image="${CI_TOOLS_IMAGE:-forgejo-ci/full:1}"
-url="${CI_BUILTZYGISK_URL:-https://git.zako.shirkneko.top:20004/NkBe/BuiltNyaZygisk.git}"
+url="${CI_BUILTZYGISK_URL:-https://git.nya.shirkneko.top:20003/NkBe/BuiltNyaZygisk.git}"
 token="${CI_GIT_TOKEN:-}"
 # Keep in sync with RUSTUP_TOOLCHAIN in .github/workflows/builtzygisk.yml: the
 # cache is resolved by the same cargo the job uses.

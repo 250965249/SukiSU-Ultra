@@ -1,6 +1,6 @@
 # 自托管 Forgejo Runner 工作流模板
 
-适用于本实例（`git.zako.shirkneko.top:20004`）上的仓库。核心约束只有一个：
+适用于本实例（`git.nya.shirkneko.top:20003`）上的仓库。核心约束只有一个：
 job 容器访问不到 github.com，所以**不要用任何 marketplace action**，改用镜像里预装
 的工具 + `/ci` 卷里预置的 action。
 
@@ -51,7 +51,7 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eux
-          remote="https://git.zako.shirkneko.top:20004"
+          remote="https://git.nya.shirkneko.top:20003"
           mirror="/ci/repo-cache/${GITHUB_REPOSITORY}.git"
           mkdir -p "$(dirname "$mirror")"
           if [ ! -d "$mirror" ]; then
@@ -188,7 +188,7 @@ Forgejo 内置，不需要装任何东西：往 `$FORGEJO_STEP_SUMMARY` 指向�
           set -eux
           summary="${FORGEJO_STEP_SUMMARY:-${GITHUB_STEP_SUMMARY:-}}"
           [ -n "$summary" ] || exit 0
-          site="${FORGEJO_PUBLIC_URL:-https://git.zako.shirkneko.top:20004}"
+          site="${FORGEJO_PUBLIC_URL:-https://git.nya.shirkneko.top:20003}"
           run_url="${site}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           {
             echo "## 构建产物"
@@ -272,7 +272,7 @@ repos:
           API_TOKEN: ${{ secrets.RELEASE_API_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -eu            # 注意：这里不要 -x，令牌会进日志
-          site="${FORGEJO_PUBLIC_URL:-https://git.zako.shirkneko.top:20004}"
+          site="${FORGEJO_PUBLIC_URL:-https://git.nya.shirkneko.top:20003}"
           api="${site}/api/v1/repos/${GITHUB_REPOSITORY}"
           curl -sS -f -X POST -H "Authorization: token ${API_TOKEN}" \
             -H 'Content-Type: application/json' \

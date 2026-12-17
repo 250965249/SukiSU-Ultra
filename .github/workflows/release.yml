@@ -192,7 +192,7 @@ jobs:
           # The description written on the release page is what people came to
           # read, so it goes first and CI appends its own part below a separator.
           manual=""
-          site="${FORGEJO_PUBLIC_URL:-https://git.zako.shirkneko.top:20004}"
+          site="${FORGEJO_PUBLIC_URL:-https://git.nya.shirkneko.top:20003}"
           api="${site}/api/v1/repos/${GITHUB_REPOSITORY}"
           if curl -sS --connect-timeout 10 --max-time 30 -f \
             -H "Authorization: token ${API_TOKEN}" \
@@ -234,7 +234,7 @@ jobs:
           CHAT_ID: ${{ vars.CHAT_ID || secrets.CHAT_ID }}
           TG_API_BASE: ${{ vars.TG_API_BASE || 'https://api.telegram.org' }}
           GITHUB_EVENT: ${{ toJson(github.event) }}
-          RUN_URL: https://git.zako.shirkneko.top:20004/${{ github.repository }}/actions/runs/${{ github.run_number || github.run_id }}
+          RUN_URL: https://git.nya.shirkneko.top:20003/${{ github.repository }}/actions/runs/${{ github.run_number || github.run_id }}
           BRANCH: ${{ github.ref_name }}
         run: bash .github/scripts/ci/telegram-upload.sh
 

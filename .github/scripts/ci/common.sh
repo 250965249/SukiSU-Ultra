@@ -15,7 +15,7 @@ if [ -n "${BASH_VERSION:-}" ]; then
 	set -o pipefail
 fi
 
-CI_REMOTE="${CI_REMOTE:-https://git.zako.shirkneko.top:20004}"
+CI_REMOTE="${CI_REMOTE:-https://git.nya.shirkneko.top:20003}"
 CI_ARTIFACT_ROOT="${CI_ARTIFACT_ROOT:-/ci/runs/${GITHUB_RUN_ID:-local}}"
 # Codeberg carries artifacts between runners. /ci only exists on the host that
 # wrote the file, and the Forgejo artifact API is the slow endpoint, so every
@@ -315,11 +315,11 @@ ci_artifact_names() {
 
 	local token="${TOKEN:-${GITHUB_TOKEN:-}}"
 	[ -n "$token" ] || return 1
-	local site="${CI_ARTIFACT_BASE:-http://100.0.0.11:3000}"
+	local site="${CI_ARTIFACT_BASE:-https://git.nya.shirkneko.top:20003}"
 	local api="${site}/api/v1/repos/${GITHUB_REPOSITORY}"
 	local json
 	if ! curl -fsS --max-time 4 "${site}/api/v1/version" >/dev/null 2>&1; then
-		site="${FORGEJO_PUBLIC_URL:-https://git.zako.shirkneko.top:20004}"
+		site="${FORGEJO_PUBLIC_URL:-https://git.nya.shirkneko.top:20003}"
 		api="${site}/api/v1/repos/${GITHUB_REPOSITORY}"
 	fi
 	json="$(curl -fsS --max-time 30 -H "Authorization: token ${token}" \
@@ -417,11 +417,11 @@ ci_download_artifact() {
 	}
 	# Artifact traffic goes over EasyTier when the runner can reach the mesh;
 	# fall back to the public endpoint for hosts outside it.
-	local site="${CI_ARTIFACT_BASE:-http://100.0.0.11:3000}"
+	local site="${CI_ARTIFACT_BASE:-https://git.nya.shirkneko.top:20003}"
 	local api="${site}/api/v1/repos/${GITHUB_REPOSITORY}"
 	local json
 	if ! curl -fsS --max-time 4 "${site}/api/v1/version" >/dev/null 2>&1; then
-		site="${FORGEJO_PUBLIC_URL:-https://git.zako.shirkneko.top:20004}"
+		site="${FORGEJO_PUBLIC_URL:-https://git.nya.shirkneko.top:20003}"
 		api="${site}/api/v1/repos/${GITHUB_REPOSITORY}"
 	fi
 	json="$(curl -fsS --max-time 30 -H "Authorization: token ${token}" \

@@ -288,6 +288,6 @@ jobs:
           BOT_TOKEN: ${{ vars.BOT_TOKEN || secrets.BOT_TOKEN }}
           TG_API_BASE: ${{ vars.TG_API_BASE || 'https://api.telegram.org' }}
           GITHUB_EVENT: ${{ toJson(github.event) }}
-          RUN_URL: https://git.zako.shirkneko.top:20004/${{ github.repository }}/actions/runs/${{ github.run_number || github.run_id }}
+          RUN_URL: https://git.nya.shirkneko.top:20003/${{ github.repository }}/actions/runs/${{ github.run_number || github.run_id }}
           BRANCH: ${{ github.ref_name }}
         run: bash .github/scripts/ci/telegram-upload.sh
