@@ -17,6 +17,7 @@ set -euxo pipefail
 
 remote="${CI_REMOTE:-https://git.nya.shirkneko.top:20003}"
 mirror="/ci/repo-cache/${GITHUB_REPOSITORY}.git"
+remote_url="${remote}/${GITHUB_REPOSITORY}.git"
 token="${TOKEN:-${GITHUB_TOKEN:-}}"
 
 # The token must not appear in the trace of `set -x`, so it is assembled with
@@ -31,7 +32,7 @@ set -x
 fetch_mirror() {
 	# The token must not appear in the trace of `set -x`.
 	set +x
-	git "${auth[@]}" --git-dir="$mirror" fetch -q --prune origin \
+	git "${auth[@]}" --git-dir="$mirror" fetch -q --prune "${remote_url}" \
 		"+refs/heads/*:refs/heads/*" "+refs/tags/*:refs/tags/*" "+refs/pull/*:refs/pull/*"
 	set -x
 }
@@ -42,7 +43,7 @@ if [ ! -d "$mirror" ]; then
 	# job through the /ci volume. Re-downloading the whole history per job made
 	# parallel jobs stall on the same fetch.
 	set +x
-	git "${auth[@]}" clone -q --mirror "${remote}/${GITHUB_REPOSITORY}.git" "$mirror"
+	git "${auth[@]}" clone -q --mirror "${remote_url}" "$mirror"
 	set -x
 elif command -v flock >/dev/null 2>&1; then
 	# Concurrent jobs share one mirror, so the fetch has to be serialised or
