@@ -157,13 +157,21 @@ private fun isZipFile(context: Context, intent: Intent, uri: Uri): Boolean {
     val cleanName = fileName.substringBefore('?')
     if (cleanName.endsWith(".sukisu", ignoreCase = true)) return false
 
-    val mimeType = runCatching { intent.type ?: context.contentResolver.getType(uri) }
+    val declaredType = intent.type
+        ?.substringBefore(';')
+        ?.trim()
+        ?.lowercase()
+    val resolvedType = runCatching { context.contentResolver.getType(uri) }
         .getOrNull()
         ?.substringBefore(';')
         ?.trim()
         ?.lowercase()
-    if (mimeType == com.sukisu.nova.ui.util.ThemePackageStorage.THEME_MIME_TYPE) return false
-    if (mimeType in ZIP_MIME_TYPES || mimeType == APK_MIME_TYPE) return true
+    if (declaredType == com.sukisu.nova.ui.util.ThemePackageStorage.THEME_MIME_TYPE ||
+        resolvedType == com.sukisu.nova.ui.util.ThemePackageStorage.THEME_MIME_TYPE
+    ) return false
+    if (declaredType in ZIP_MIME_TYPES || declaredType == APK_MIME_TYPE ||
+        resolvedType in ZIP_MIME_TYPES || resolvedType == APK_MIME_TYPE
+    ) return true
 
     return cleanName.endsWith(".zip", ignoreCase = true) || cleanName.endsWith(".apk", ignoreCase = true)
 }
