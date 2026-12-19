@@ -378,7 +378,6 @@ class MainActivity : ComponentActivity() {
                 LocalCustomTexts provides uiState.customTexts,
             ) {
                 KernelSUTheme(appSettings = themedAppSettings, uiMode = uiMode) {
-                    IntentDispatcher(intentChannel = intentChannel)
                     val swipeDismiss = if (uiState.enableSwipeDismiss) {
                         if (LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) {
                             NavSwipeDirection.RightToLeft
@@ -742,7 +741,10 @@ class MainActivity : ComponentActivity() {
                         when (uiMode) {
                             UiMode.Material -> androidx.compose.material3.Scaffold(
                                 containerColor = if (hasCustomBackground) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
-                            ) { navDisplay() }
+                            ) {
+                                navDisplay()
+                                IntentDispatcher(intentChannel = intentChannel)
+                            }
 
                             UiMode.Miuix -> {
                                 // Glass dialogs, menus and search sample the page they cover; the
@@ -762,6 +764,10 @@ class MainActivity : ComponentActivity() {
                                                     navDisplay()
                                                 }
                                             }
+                                            // Keep IntentDispatcher inside Scaffold, LocalPageBackdrop and
+                                            // GlassModalFocusHost so GlassDialog (OverlayDialog) can render,
+                                            // and outside layerBackdrop so the dialog does not sample itself.
+                                            IntentDispatcher(intentChannel = intentChannel)
                                         }
                                     }
                                 }
