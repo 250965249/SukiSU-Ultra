@@ -1,1 +1,1 @@
-run 2026-12-20T04:40Z: scheduled producer refresh via DSH timer; bumping this file runs auto-sync-build.
+run 2026-12-20T09:55Z: sync after the BuiltZygisk conflict policy fix - the merge should now land the 194 upstream commits instead of aborting.
