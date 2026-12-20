@@ -43,13 +43,13 @@ import com.sukisu.nova.ui.webui.WebUIActivity
 fun ModulePager(
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
+    viewModel: ModuleViewModel = viewModel(),
 ) {
     val uiMode = LocalUiMode.current
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     val resource = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val viewModel = viewModel<ModuleViewModel>()
     val scope = rememberCoroutineScope()
     val rawUiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -63,36 +63,31 @@ fun ModulePager(
     ) { /* Download works regardless of result */ }
     val latestIsCurrentPage by rememberUpdatedState(isCurrentPage)
     val initialResumeHandled = rememberSaveable { mutableStateOf(false) }
+    var notificationPermissionRequested by rememberSaveable { mutableStateOf(false) }
 
-    var hasActivated by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(isCurrentPage) {
+    LaunchedEffect(isCurrentPage, viewModel) {
         if (isCurrentPage) {
-            if (!hasActivated) {
-                hasActivated = true
-                viewModel.refreshEnvironmentState()
-                viewModel.initializePreferences()
-                val state = viewModel.uiState.value
-                if (!state.hasLoaded && !state.isRefreshing) {
-                    viewModel.fetchModuleList()
-                }
-                if (Build.VERSION.SDK_INT >= 33) {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+            viewModel.refreshEnvironmentState()
+            viewModel.initializePreferences()
+            val state = viewModel.uiState.value
+            if (!state.hasLoaded && !state.isRefreshing) {
+                viewModel.fetchModuleList()
             }
-        } else if (!rawUiState.searchStatus.isCollapsed()) {
-            viewModel.updateSearchStatus(rawUiState.searchStatus.copy(searchText = "", current = SearchStatus.Status.COLLAPSED))
+            if (Build.VERSION.SDK_INT >= 33 && !notificationPermissionRequested) {
+                notificationPermissionRequested = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            viewModel.dismissConfirmRequest()
+            if (!rawUiState.searchStatus.isCollapsed()) {
+                viewModel.updateSearchStatus(rawUiState.searchStatus.copy(searchText = "", current = SearchStatus.Status.COLLAPSED))
+            }
         }
     }
 
     LifecycleResumeEffect(Unit) {
         if (initialResumeHandled.value && latestIsCurrentPage) {
-            val state = viewModel.uiState.value
-            if (!state.isRefreshing) {
-                viewModel.fetchModuleList(
-                    checkUpdate = !state.hasLoaded || viewModel.isNeedRefresh,
-                    resort = !state.hasLoaded || viewModel.isNeedRefresh,
-                )
-            }
+            viewModel.refreshOnResume()
         }
         initialResumeHandled.value = true
         onPauseOrDispose {}
@@ -100,7 +95,7 @@ fun ModulePager(
 
     val actions = ModuleActions(
         onRefresh = {
-            viewModel.fetchModuleList(checkUpdate = true)
+            viewModel.fetchModuleList(updateCheck = ModuleViewModel.UpdateCheck.Force)
         },
         onSearchStatusChange = {
             viewModel.updateSearchStatus(it)
@@ -112,7 +107,12 @@ fun ModulePager(
             viewModel.updateSearchText("")
         },
         onRequestUpdateConfirmation = { module, updateInfo ->
-            viewModel.requestUpdateConfirmation(module, updateInfo)
+            if (rawUiState.installButtonVisible) {
+                viewModel.requestUpdateConfirmation(module, updateInfo)
+            } else {
+                val message = if (rawUiState.isSafeMode) R.string.safe_mode_module_disabled else R.string.module_magisk_conflict
+                viewModel.emitEffect(ModuleEffect.Toast(resource.getString(message)))
+            }
         },
         onRequestUninstallConfirmation = { module ->
             viewModel.requestUninstallConfirmation(module)
@@ -151,6 +151,7 @@ fun ModulePager(
             viewModel.dismissConfirmRequest()
         },
         onOpenRepo = { navigator.push(Route.ModuleRepo) },
+        onOpenKernelModules = { navigator.push(Route.KernelModules) },
         onToggleSortActionFirst = {
             viewModel.toggleSortActionFirst()
         },
@@ -220,7 +221,7 @@ fun ModulePager(
         },
         onReloadModules = {
             // Banner edits rewrite module.prop on disk; re-read the list without a network check.
-            viewModel.fetchModuleList(checkUpdate = false, resort = false)
+            viewModel.fetchModuleList(updateCheck = ModuleViewModel.UpdateCheck.Skip, resort = false)
         },
     )
 

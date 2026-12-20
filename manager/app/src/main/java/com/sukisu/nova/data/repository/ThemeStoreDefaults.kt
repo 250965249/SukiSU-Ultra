@@ -1,17 +1,8 @@
 package com.sukisu.nova.data.repository
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import com.sukisu.nova.ksuApp
-import java.net.NetworkInterface
-import java.util.Locale
-import java.util.TimeZone
-
 /**
- * Picks the default mirror from the device's region instead of probing all of
- * them. Region detection is local and instant, so opening the store never
- * waits for network health checks.
+ * Built-in theme store sources. The first source is the fixed default used for
+ * unset legacy settings. Other sources are selected only by an explicit choice.
  */
 object ThemeStoreDefaults {
     private const val INTERNATIONAL_BASE_URL = "https://themes.oddnexus.top/"
@@ -174,7 +165,4 @@ object ThemeStoreDefaults {
         val trimmed = configured.trim()
         return trimmed.ifEmpty { preferredBaseUrl() }
     }
-
-    /** The regional mirror, resolved without any network request. */
-    fun resolveBestBaseUrl(): String = preferredBaseUrl()
 }

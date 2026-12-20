@@ -18,6 +18,10 @@ pub fn on_post_fs_data() -> Result<()> {
 
     ksucalls::report_post_fs_data();
 
+    if ksucalls::check_kernel_fastbootd() && request_fastbootd_reboot() {
+        return Ok(());
+    }
+
     // Start before safe-mode/module early returns; expired leases survive reboot.
     if let Err(e) = crate::temporary_root::start() {
         error!("start temporary root watcher failed: {e:#}");
@@ -113,13 +117,17 @@ pub fn on_post_fs_data() -> Result<()> {
 
     #[cfg(target_arch = "aarch64")]
     if let Err(e) = kpm::booted_load() {
-        warn!("KPM: Failed to start KPM watcher: {e}");
+        warn!("KPM: boot load failed: {e}");
     }
 
     // execute metamodule post-fs-data script first (priority)
     if let Err(e) = metamodule::exec_stage_script("post-fs-data", wait) {
         warn!("exec metamodule post-fs-data script failed: {e}");
     }
+
+    // Refresh the auto-start module from the current config before its own
+    // post-fs-data.sh runs.
+    refresh_susfs_auto_start_module();
 
     // exec modules post-fs-data scripts
     if let Err(e) = crate::module::exec_stage_script("post-fs-data", wait) {
