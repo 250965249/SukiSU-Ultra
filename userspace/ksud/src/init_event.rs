@@ -10,6 +10,47 @@ use anyhow::{Context, Result};
 use log::{error, info, warn};
 use std::{path::Path, time::Instant};
 
+fn request_fastbootd_reboot() -> bool {
+    // Android init uses bootloader fastboot when dynamic partitions are disabled
+    if !matches!(
+        utils::getprop("ro.boot.dynamic_partitions").as_deref(),
+        Some("1" | "y" | "yes" | "on" | "true")
+    ) {
+        info!("fastbootd rescue skipped: dynamic partitions are not enabled");
+        return false;
+    }
+
+    // SAFETY: Both C strings are NUL-terminated and valid for this call
+    let ret = unsafe {
+        libc::__system_property_set(c"sys.powerctl".as_ptr(), c"reboot,fastboot".as_ptr())
+    };
+    if ret != 0 {
+        warn!("failed to request fastbootd reboot ({ret}), continue normal boot");
+        return false;
+    }
+
+    info!("fastbootd rescue requested, rebooting through Android init");
+    true
+}
+
+/// Re-render the SuSFS auto-start module from the saved config when it is
+/// enabled. Called before any stage script runs so a ksud upgrade or a config
+/// change made through the CLI takes effect on this boot instead of waiting
+/// for the manager to reinstall the module.
+// Host clippy sees the cfg'd-out body as empty and suggests `const`; the
+// aarch64 build calls runtime config/module helpers, so it cannot be const.
+#[allow(clippy::missing_const_for_fn)]
+pub fn refresh_susfs_auto_start_module() {
+    #[cfg(target_arch = "aarch64")]
+    if crate::susfs_config::get(crate::susfs_config::keys::KEY_AUTO_START_ENABLED)
+        .is_ok_and(|value| value == "true")
+        && crate::susfs_module::is_module_installed()
+        && let Err(e) = crate::susfs_module::install_module()
+    {
+        warn!("refresh SuSFS auto-start module failed: {e}");
+    }
+}
+
 pub fn on_post_fs_data() -> Result<()> {
     if let Err(e) = ksucalls::ensure_uapi_version_matched() {
         error!("{e:#}, skip on_post_fs_data");
