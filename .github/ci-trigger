@@ -1,1 +1,1 @@
-run 2026-12-20T10:10Z: rebuild after porting tp_marker and syscall_hook_manager to the post-#4099 API.
+run 2026-12-20T10:20Z: diagnostic rerun with cargo error annotations enabled.
