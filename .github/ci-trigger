@@ -1,1 +1,1 @@
-run 2026-12-20T10:20Z: diagnostic rerun with cargo error annotations enabled.
+run 2026-12-20T10:25Z: rebuild after restoring the init_event helpers.
