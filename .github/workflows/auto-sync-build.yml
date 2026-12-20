@@ -51,7 +51,10 @@ env:
   SAMSUNG_OWNED: "kernel/core/init.c kernel/Kbuild kernel/Kconfig kernel/hook/arm64/patch_memory.c kernel/hook/arm64/syscall_hook.c kernel/hook/x86_64/syscall_hook.c kernel/hook/syscall_hook.h kernel/hook/syscall_hook_manager.c kernel/hook/tp_marker.c kernel/feature/selinux_hide.c kernel/policy/app_profile.c userspace/ksud/src/late_load.rs userspace/ksud/src/module.rs userspace/ksud/src/cli.rs userspace/ksud/src/init_event.rs"
   # Conflicts under these prefixes are resolved in our
   # favour too: they are not part of the ksud payload.
-  PAYLOAD_IRRELEVANT_PREFIXES: "manager/ .github/workflows/"
+  # The BuiltZygisk submodule and its .gitmodules were dropped here on purpose
+  # (Zygisk-Next is the only provider); upstream keeps touching them, so their
+  # modify/delete conflicts must not block the payload either.
+  PAYLOAD_IRRELEVANT_PREFIXES: "manager/ .github/workflows/ external/BuiltZygisk .gitmodules"
   VARIANT: sukisu
   UPSTREAM_REPO: https://github.com/SukiSU-Nova/SukiSU-Nova.git
   UPSTREAM_REF: main
@@ -153,17 +156,23 @@ jobs:
               if git merge --no-edit --no-ff -X ours "upstream/$UPSTREAM_REF"; then
                 auto_resolved=$(echo $conflicted | paste -sd' ' -)
                 echo "::warning::auto-resolved samsung-owned conflicts by keeping our side of: $auto_resolved"
-              elif [ -z "$(git diff --name-only --diff-filter=U | grep -v '^\.github/workflows/' || true)" ]; then
-                # `-X ours` cannot resolve modify/delete, and upstream keeps
-                # deleting or renaming workflow files. They are never part of the
-                # payload and are restored from the pre-merge snapshot anyway, so
-                # keep ours and finish the merge by hand.
+              elif [ -z "$(git diff --name-only --diff-filter=U \
+                       | grep -v -e '^\.github/workflows/' \
+                                  -e '^\.gitmodules$' \
+                                  -e '^external/BuiltZygisk$' || true)" ]; then
+                # `-X ours` cannot resolve modify/delete. Workflow files are
+                # restored from the pre-merge snapshot; the BuiltZygisk gitlink
+                # and .gitmodules stay deleted because this branch dropped
+                # built-in Zygisk on purpose. None of them is in the payload.
                 rm -rf .github/workflows
                 git checkout "$ours_before" -- .github/workflows
+                git rm -q -f --ignore-unmatch .gitmodules 2>/dev/null || true
+                git rm -q -f --ignore-unmatch external/BuiltZygisk 2>/dev/null || true
+                rm -rf external/BuiltZygisk .gitmodules
                 git add -A
                 git commit --no-edit -q
                 auto_resolved=$(echo $conflicted | paste -sd' ' -)
-                echo "::warning::kept our .github/workflows to finish the merge: $auto_resolved"
+                echo "::warning::kept our workflow files and the dropped BuiltZygisk submodule to finish the merge: $auto_resolved"
               else
                 git merge --abort >/dev/null 2>&1 || true
                 conflict=true
