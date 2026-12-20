@@ -27,74 +27,6 @@
 static bool syscall_hook_manager_initialized;
 static bool samsung_rkp_initialized;
 
-#ifdef CONFIG_KRETPROBES
-
-static struct kretprobe *init_kretprobe(const char *name, kretprobe_handler_t handler)
-{
-    struct kretprobe *rp = kzalloc(sizeof(struct kretprobe), GFP_KERNEL);
-    if (!rp)
-        return NULL;
-    rp->kp.symbol_name = name;
-    rp->handler = handler;
-    rp->data_size = 0;
-    rp->maxactive = 0;
-
-    int ret = register_kretprobe(rp);
-    pr_info("hook_manager: register_%s kretprobe: %d\n", name, ret);
-    if (ret) {
-        kfree(rp);
-        return NULL;
-    }
-
-    return rp;
-}
-
-static void destroy_kretprobe(struct kretprobe **rp_ptr)
-{
-    struct kretprobe *rp = *rp_ptr;
-    if (!rp)
-        return;
-    unregister_kretprobe(rp);
-    synchronize_rcu();
-    kfree(rp);
-    *rp_ptr = NULL;
-}
-
-static int syscall_regfunc_handler(struct kretprobe_instance *ri, struct pt_regs *regs)
-{
-    unsigned long flags;
-    ksu_tp_marker_lock(&flags);
-    if (ksu_tp_marker_reg_count() < 1) {
-        // while install our tracepoint, mark our processes
-        ksu_mark_running_process_locked();
-    } else if (ksu_tp_marker_reg_count() == 1) {
-        // while other tracepoint first added, mark all processes
-        ksu_mark_all_process();
-    }
-    ksu_tp_marker_inc_reg_count();
-    ksu_tp_marker_unlock(&flags);
-    return 0;
-}
-
-static int syscall_unregfunc_handler(struct kretprobe_instance *ri, struct pt_regs *regs)
-{
-    unsigned long flags;
-    ksu_tp_marker_lock(&flags);
-    ksu_tp_marker_dec_reg_count();
-    if (ksu_tp_marker_reg_count() <= 0) {
-        // while no tracepoint left, unmark all processes
-        ksu_unmark_all_process();
-    } else if (ksu_tp_marker_reg_count() == 1) {
-        // while just our tracepoint left, unmark disallowed processes
-        ksu_mark_running_process_locked();
-    }
-    ksu_tp_marker_unlock(&flags);
-    return 0;
-}
-
-static struct kretprobe *syscall_regfunc_rp = NULL;
-static struct kretprobe *syscall_unregfunc_rp = NULL;
-#endif
 
 #ifdef CONFIG_HAVE_SYSCALL_TRACEPOINTS
 // sys_enter handler: redirect hooked syscalls to the dispatcher
@@ -312,7 +244,7 @@ void __init ksu_syscall_hook_manager_init(void)
     pr_info("hook_manager: ksu_hook_manager_init called\n");
 
     if (ksu_dispatcher_nr < 0) {
-        ret = ksu_samsung_rkp_init();
+        int ret = ksu_samsung_rkp_init();
         if (ret) {
             pr_err("hook_manager: Samsung RKP fallback unavailable: %d\n", ret);
             return;
@@ -324,11 +256,6 @@ void __init ksu_syscall_hook_manager_init(void)
     }
 
     syscall_hook_manager_initialized = true;
-
-#ifdef CONFIG_KRETPROBES
-    syscall_regfunc_rp = init_kretprobe("syscall_regfunc", syscall_regfunc_handler);
-    syscall_unregfunc_rp = init_kretprobe("syscall_unregfunc", syscall_unregfunc_handler);
-#endif
 
     // Register syscall hooks via dispatcher
     ksu_register_syscall_hook(__NR_setresuid, ksu_hook_setresuid);
@@ -362,11 +289,6 @@ void __exit ksu_syscall_hook_manager_exit(void)
     unregister_trace_sys_enter(ksu_sys_enter_handler, NULL);
     tracepoint_synchronize_unregister();
     pr_info("hook_manager: sys_enter tracepoint unregistered\n");
-#endif
-
-#ifdef CONFIG_KRETPROBES
-    destroy_kretprobe(&syscall_regfunc_rp);
-    destroy_kretprobe(&syscall_unregfunc_rp);
 #endif
 
     ksu_unregister_syscall_hook(__NR_setresuid);
